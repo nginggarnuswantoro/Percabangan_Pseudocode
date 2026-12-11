@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MPI: Mengaplikasi (1) - Gudang Alat Tulis</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for Interactive Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            navy: '#0f172a',
+                            blue: '#1d4ed8',
+                            sky: '#38bdf8',
+                            yellow: '#facc15',
+                            cream: '#fef9c3',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom subtle animations and print rules */
+        body {
+            background: radial-gradient(circle at top right, #dbeafe 0%, #eff6ff 45%, #f8fafc 100%);
+            min-height: 100vh;
+        }
+
+        .code-line-active {
+            background-color: rgba(250, 204, 21, 0.25);
+            border-left: 4px solid #facc15;
+            transition: all 0.25s ease;
+        }
+
+        .code-line-error {
+            background-color: rgba(239, 68, 68, 0.25);
+            border-left: 4px solid #ef4444;
+        }
+
+        .code-line-success {
+            background-color: rgba(34, 197, 94, 0.2);
+            border-left: 4px solid #22c55e;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s ease-out forwards;
+        }
+
+        /* Custom scrollbar for code blocks */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Print Styles for Student Report */
+        @media print {
+            body { background: white !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-blue-200 selection:text-blue-900">
+
+    <!-- Toast Notification Container (Replaces alert/confirm) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
+
+    <!-- Custom Modal for Pair Setup / Reset Confirmation -->
+    <div id="pair-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border-2 border-blue-100 animate-pop">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center text-2xl">
+                    👥
+                </div>
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Identitas Pasangan</h3>
+                    <p class="text-xs text-slate-500">Aktivitas ini dikerjakan secara berpasangan</p>
+                </div>
+            </div>
+            <div class="space-y-3 mb-6">
+                <div>
+                    <label for="input-siswa-1" class="block text-xs font-bold text-slate-700 mb-1">Nama Siswa 1 (Driver / Pengetik)</label>
+                    <input id="input-siswa-1" type="text" placeholder="Contoh: Andi Pratama" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-medium">
+                </div>
+                <div>
+                    <label for="input-siswa-2" class="block text-xs font-bold text-slate-700 mb-1">Nama Siswa 2 (Navigator / Pengamat)</label>
+                    <input id="input-siswa-2" type="text" placeholder="Contoh: Budi Santoso" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-medium">
+                </div>
+                <div>
+                    <label for="input-kelas" class="block text-xs font-bold text-slate-700 mb-1">Kelas</label>
+                    <input id="input-kelas" type="text" placeholder="Contoh: VII-A / X-RPL" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-medium">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closePairModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                <button onclick="savePairInfo()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-200 transition">Simpan Identitas</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Wrapper -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+
+        <!-- HERO HEADER -->
+        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 text-white shadow-xl border-4 border-blue-700/50 p-5 sm:p-7 mb-6">
+            <!-- Decorative circuit lines -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none">
+                <svg class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" stroke-width="1"/>
+                        </pattern>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#grid)" />
+                </svg>
+            </div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                <!-- Left Title Area -->
+                <div class="flex items-start sm:items-center gap-4">
+                    <!-- Warehouse SVG Icon -->
+                    <div class="hidden sm:flex w-16 h-16 shrink-0 rounded-2xl bg-yellow-400/20 border-2 border-yellow-400/50 items-center justify-center animate-float">
+                        <svg class="w-10 h-10 text-yellow-300" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M8 24L32 10L56 24V54H8V24Z" fill="#1e3a8a" stroke="#facc15" stroke-width="3" stroke-linejoin="round"/>
+                            <rect x="18" y="30" width="28" height="24" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                            <rect x="22" y="42" width="9" height="10" rx="1" fill="#f59e0b"/>
+                            <rect x="33" y="42" width="9" height="10" rx="1" fill="#fbbf24"/>
+                            <rect x="27" y="33" width="10" height="8" rx="1" fill="#fcd34d"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="inline-flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="px-3 py-0.5 rounded-full text-xs font-extrabold tracking-wide uppercase bg-white/15 text-sky-200 border border-white/20">
+                                👥 Berpasangan
+                            </span>
+                            <span class="px-3 py-0.5 rounded-full text-xs font-extrabold tracking-wide uppercase bg-yellow-400 text-slate-900 shadow-sm">
+                                Percabangan IF – THEN – ELSE
+                            </span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight leading-tight">
+                            MENGAPLIKASI (1): <span class="text-yellow-300">GUDANG ALAT TULIS</span>
+                        </h1>
+                        <p class="text-blue-100 text-xs sm:text-sm mt-1">
+                            Media Pembelajaran Interaktif Informatika &bull; Terapkan logika percabangan untuk mengelola stok gudang!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Pair Info, Score, Sound -->
+                <div class="flex flex-wrap items-center gap-2.5 no-print">
+                    <button onclick="openPairModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs sm:text-sm font-semibold transition">
+                        <span>👥</span>
+                        <span id="header-pair-label" class="max-w-[160px] truncate">Isi Nama Pasangan</span>
+                    </button>
+
+                    <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/50 border border-yellow-400/40 text-xs sm:text-sm font-bold">
+                        <span class="text-yellow-300">⭐ Skor:</span>
+                        <span id="header-score" class="text-white">0</span><span class="text-slate-400">/100</span>
+                    </div>
+
+                    <button id="sound-toggle-btn" onclick="toggleSound()" title="Aktifkan/Matikan Suara" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm transition">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="relative z-10 mt-5 pt-4 border-t border-white/15 no-print">
+                <div class="flex items-center justify-between text-xs font-semibold text-blue-200 mb-1.5">
+                    <span>Progres Belajar Pasangan</span>
+                    <span id="progress-text">0 dari 4 misi selesai</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900/50 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-yellow-400 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- STEPPER NAVIGATION TABS -->
+        <nav class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6 no-print" aria-label="Navigasi Modul">
+            <button onclick="switchTab('tab-masalah')" id="nav-tab-masalah" class="tab-btn flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs sm:text-sm border-2 transition-all shadow-sm bg-blue-600 text-white border-blue-700">
+                <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs">1</span>
+                <span>Masalah & Data</span>
+            </button>
+            <button onclick="switchTab('tab-pseudocode')" id="nav-tab-pseudocode" class="tab-btn flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs sm:text-sm border-2 transition-all shadow-sm bg-white text-slate-600 border-slate-200 hover:border-blue-300">
+                <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs">2</span>
+                <span>Lengkapi Kode</span>
+                <span id="badge-pseudocode" class="hidden text-emerald-500">✓</span>
+            </button>
+            <button onclick="switchTab('tab-prediksi')" id="nav-tab-prediksi" class="tab-btn flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs sm:text-sm border-2 transition-all shadow-sm bg-white text-slate-600 border-slate-200 hover:border-blue-300">
+                <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs">3</span>
+                <span>Prediksi Hasil</span>
+                <span id="badge-prediksi" class="hidden text-emerald-500">✓</span>
+            </button>
+            <button onclick="switchTab('tab-tantangan')" id="nav-tab-tantangan" class="tab-btn flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs sm:text-sm border-2 transition-all shadow-sm bg-white text-slate-600 border-slate-200 hover:border-blue-300">
+                <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs">4</span>
+                <span>Tantangan</span>
+                <span id="badge-tantangan" class="hidden text-emerald-500">✓</span>
+            </button>
+            <button onclick="switchTab('tab-laporan')" id="nav-tab-laporan" class="tab-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs sm:text-sm border-2 transition-all shadow-sm bg-white text-slate-600 border-slate-200 hover:border-blue-300">
+                <span>📋</span>
+                <span>Laporan</span>
+            </button>
+        </nav>
+
+        <!-- ======================================================= -->
+        <!-- TAB 1: MASALAH, DATA STOK & SIMULATOR INTERAKTIF        -->
+        <!-- ======================================================= -->
+        <section id="tab-masalah" class="tab-content space-y-6 animate-pop">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left Column: Problem Statement & Stock Table -->
+                <div class="lg:col-span-7 space-y-6">
+                    <!-- Masalah Card -->
+                    <div class="bg-amber-50 rounded-3xl border-2 border-amber-300 shadow-md overflow-hidden">
+                        <div class="bg-gradient-to-r from-amber-400 to-yellow-400 px-5 py-3 flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-full bg-red-600 text-white font-black flex items-center justify-center shadow">!</span>
+                            <h2 class="text-lg font-extrabold text-slate-900">Masalah Gudang Alat Tulis</h2>
+                        </div>
+                        <div class="p-5 sm:p-6 space-y-3 text-slate-800 text-sm sm:text-base leading-relaxed">
+                            <p>
+                                Sebuah gudang mempunyai <strong>2 jenis barang</strong>: <span class="font-bold text-blue-700">Buku</span> dan <span class="font-bold text-emerald-700">Pensil</span>.
+                            </p>
+                            <p>
+                                Stok minimum buku adalah <span class="inline-block px-2 py-0.5 rounded-lg bg-blue-100 text-blue-900 font-extrabold">20</span> dan stok minimum pensil adalah <span class="inline-block px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-extrabold">50</span>.
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                                <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200">
+                                    <div class="text-xs font-bold uppercase text-red-600 mb-1">Kondisi IF (Benar)</div>
+                                    <p class="text-sm font-medium">Jika stok <strong>kurang dari</strong> batas minimum (<code class="font-mono font-bold text-red-700">&lt;</code>), statusnya:</p>
+                                    <div class="mt-2 inline-block px-3 py-1 rounded-xl bg-red-600 text-white font-bold text-xs shadow-sm">“Harus Ditambah”</div>
+                                </div>
+                                <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                                    <div class="text-xs font-bold uppercase text-emerald-600 mb-1">Kondisi ELSE (Sebaliknya)</div>
+                                    <p class="text-sm font-medium">Jika stok <strong>sama dengan atau lebih dari</strong> batas minimum (<code class="font-mono font-bold text-emerald-700">&ge;</code>), statusnya:</p>
+                                    <div class="mt-2 inline-block px-3 py-1 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-sm">“Stok Aman”</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Stok Table Card -->
+                    <div class="bg-white rounded-3xl border-2 border-blue-200 shadow-md overflow-hidden">
+                        <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-3 flex items-center gap-3 text-white">
+                            <span class="text-2xl">📚</span>
+                            <h2 class="text-lg font-extrabold">Data Stok Gudang Saat Ini</h2>
+                        </div>
+                        <div class="p-4 sm:p-5 overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-blue-50 text-blue-900 text-xs sm:text-sm uppercase tracking-wider">
+                                        <th class="py-3 px-4 rounded-tl-xl font-extrabold">Barang</th>
+                                        <th class="py-3 px-4 text-center font-extrabold">Stok Sekarang</th>
+                                        <th class="py-3 px-4 text-center rounded-tr-xl font-extrabold">Stok Minimum</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 text-sm sm:text-base font-semibold">
+                                    <tr class="hover:bg-blue-50/50 transition">
+                                        <td class="py-3.5 px-4 flex items-center gap-3">
+                                            <span class="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center text-xl">📘</span>
+                                            <span>Buku</span>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <span class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-mono font-bold">15</span>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center font-mono text-slate-600">20</td>
+                                    </tr>
+                                    <tr class="hover:bg-emerald-50/50 transition">
+                                        <td class="py-3.5 px-4 flex items-center gap-3">
+                                            <span class="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-xl">✏️</span>
+                                            <span>Pensil</span>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-mono font-bold">60</span>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center font-mono text-slate-600">50</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Interactive Warehouse Simulator -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-3xl border-2 border-indigo-200 shadow-lg p-5 sm:p-6 h-full flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg">🧪</span>
+                                    <div>
+                                        <h3 class="font-extrabold text-slate-900 text-base">Eksplorasi Logika Gudang</h3>
+                                        <p class="text-xs text-slate-500">Geser slider untuk melihat cara kerja IF–THEN–ELSE</p>
+                                    </div>
+                                </div>
+                                <button onclick="resetSimulator()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition">
+                                    ↺ Reset Soal
+                                </button>
+                            </div>
+
+                            <!-- Sim Buku -->
+                            <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-slate-800 flex items-center gap-2">📘 Stok Buku</span>
+                                    <span class="text-xs font-mono bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-bold">
+                                        <span id="sim-buku-val" class="text-blue-700 text-sm">15</span> / min 20
+                                    </span>
+                                </div>
+                                <input id="sim-buku-slider" type="range" min="0" max="40" value="15" oninput="updateSimulator()" class="w-full accent-blue-600 cursor-pointer h-2 bg-blue-200 rounded-lg">
+                                <div class="flex items-center justify-between text-xs pt-1">
+                                    <span id="sim-buku-expr" class="font-mono text-slate-600 bg-white px-2 py-1 rounded-md border">15 &lt; 20 → BENAR</span>
+                                    <span id="sim-buku-status" class="px-3 py-1 rounded-full font-bold text-white bg-red-500 shadow-sm">Harus Ditambah</span>
+                                </div>
+                            </div>
+
+                            <!-- Sim Pensil -->
+                            <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-slate-800 flex items-center gap-2">✏️ Stok Pensil</span>
+                                    <span class="text-xs font-mono bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-bold">
+                                        <span id="sim-pensil-val" class="text-emerald-700 text-sm">60</span> / min 50
+                                    </span>
+                                </div>
+                                <input id="sim-pensil-slider" type="range" min="0" max="100" value="60" oninput="updateSimulator()" class="w-full accent-emerald-600 cursor-pointer h-2 bg-emerald-200 rounded-lg">
+                                <div class="flex items-center justify-between text-xs pt-1">
+                                    <span id="sim-pensil-expr" class="font-mono text-slate-600 bg-white px-2 py-1 rounded-md border">60 &lt; 50 → SALAH</span>
+                                    <span id="sim-pensil-status" class="px-3 py-1 rounded-full font-bold text-white bg-emerald-500 shadow-sm">Stok Aman</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 pt-4 border-t border-slate-100">
+                            <button onclick="switchTab('tab-pseudocode')" class="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition transform active:scale-95">
+                                <span>Lanjut: Lengkapi Pseudocode</span>
+                                <span>→</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 2: LENGKAPI PSEUDOCODE & SIMULATOR EKSEKUSI         -->
+        <!-- ======================================================= -->
+        <section id="tab-pseudocode" class="tab-content hidden space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl border-2 border-blue-200 shadow-lg p-5 sm:p-6">
+                <!-- Header & Mode Switcher -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-slate-900 text-sky-400 flex items-center justify-center font-mono font-bold text-lg shadow">
+                            &lt;/&gt;
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-900">Lengkapi Pseudocode (Baris 9 – 13)</h2>
+                            <p class="text-xs sm:text-sm text-slate-500">Tambahkan percabangan <code class="font-mono font-bold text-blue-700">IF – THEN – ELSE</code> untuk mengecek <strong>Stok_Pensil</strong> (batas minimum 50).</p>
+                        </div>
+                    </div>
+
+                    <!-- Mode Toggle -->
+                    <div class="inline-flex p-1 rounded-2xl bg-slate-100 border border-slate-200 self-start">
+                        <button id="btn-mode-block" onclick="setCodeMode('block')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm">
+                            🧩 Susun Blok
+                        </button>
+                        <button id="btn-mode-type" onclick="setCodeMode('type')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                            ⌨️ Ketik Mandiri
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Left: Dark Code Editor (Lines 1 to 15) -->
+                    <div class="lg:col-span-7">
+                        <div class="rounded-2xl bg-slate-900 text-slate-100 font-mono text-xs sm:text-sm shadow-inner border-2 border-slate-700 overflow-hidden">
+                            <!-- Editor Top Bar -->
+                            <div class="bg-slate-800 px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                                    <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                    <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                    <span class="ml-2 text-xs text-slate-400 font-sans font-semibold">gudang_alat_tulis.pseudo</span>
+                                </div>
+                                <span id="editor-status-badge" class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300">Belum Diperiksa</span>
+                            </div>
+
+                            <!-- Code Body -->
+                            <div class="p-3 sm:p-4 space-y-1 overflow-x-auto">
+                                <!-- Static Lines 1 - 8 -->
+                                <div id="line-1" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">1</span><span class="text-yellow-400 font-bold">START</span></div>
+                                <div id="line-2" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">2</span><span class="pl-4">Stok_Buku <span class="text-sky-400">&larr;</span> <span class="text-emerald-300">15</span></span></div>
+                                <div id="line-3" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">3</span><span class="pl-4">Stok_Pensil <span class="text-sky-400">&larr;</span> <span class="text-emerald-300">60</span></span></div>
+                                <div id="line-4" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">4</span><span class="pl-4"><span class="text-yellow-400 font-bold">IF</span> Stok_Buku &lt; <span class="text-emerald-300">20</span> <span class="text-yellow-400 font-bold">THEN</span></span></div>
+                                <div id="line-5" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">5</span><span class="pl-8"><span class="text-sky-300">OUTPUT</span> <span class="text-amber-200">"Buku: Harus Ditambah"</span></span></div>
+                                <div id="line-6" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">6</span><span class="pl-4"><span class="text-yellow-400 font-bold">ELSE</span></span></div>
+                                <div id="line-7" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">7</span><span class="pl-8"><span class="text-sky-300">OUTPUT</span> <span class="text-amber-200">"Buku: Stok Aman"</span></span></div>
+                                <div id="line-8" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">8</span><span class="pl-4"><span class="text-yellow-400 font-bold">END IF</span></span></div>
+
+                                <!-- Interactive Lines 9 - 13 (Block Mode) -->
+                                <div id="block-editor-area" class="space-y-1.5 py-1">
+                                    <!-- Slots rendered via JS -->
+                                </div>
+
+                                <!-- Interactive Lines 9 - 13 (Typing Mode) -->
+                                <div id="type-editor-area" class="hidden space-y-1.5 py-1">
+                                    <div id="type-line-9" class="flex items-center px-2 py-0.5 rounded">
+                                        <span class="w-7 text-slate-500 select-none text-right pr-3">9</span>
+                                        <input id="input-code-9" type="text" placeholder="Ketik kondisi IF untuk Stok_Pensil..." class="w-full ml-4 bg-slate-800 border border-slate-600 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 text-slate-100 outline-none font-mono text-xs sm:text-sm">
+                                    </div>
+                                    <div id="type-line-10" class="flex items-center px-2 py-0.5 rounded">
+                                        <span class="w-7 text-slate-500 select-none text-right pr-3">10</span>
+                                        <input id="input-code-10" type="text" placeholder='Ketik OUTPUT jika kondisi benar...' class="w-full ml-8 bg-slate-800 border border-slate-600 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 text-slate-100 outline-none font-mono text-xs sm:text-sm">
+                                    </div>
+                                    <div id="type-line-11" class="flex items-center px-2 py-0.5 rounded">
+                                        <span class="w-7 text-slate-500 select-none text-right pr-3">11</span>
+                                        <input id="input-code-11" type="text" placeholder="Ketik kata kunci ELSE..." class="w-full ml-4 bg-slate-800 border border-slate-600 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 text-slate-100 outline-none font-mono text-xs sm:text-sm">
+                                    </div>
+                                    <div id="type-line-12" class="flex items-center px-2 py-0.5 rounded">
+                                        <span class="w-7 text-slate-500 select-none text-right pr-3">12</span>
+                                        <input id="input-code-12" type="text" placeholder='Ketik OUTPUT jika kondisi salah...' class="w-full ml-8 bg-slate-800 border border-slate-600 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 text-slate-100 outline-none font-mono text-xs sm:text-sm">
+                                    </div>
+                                    <div id="type-line-13" class="flex items-center px-2 py-0.5 rounded">
+                                        <span class="w-7 text-slate-500 select-none text-right pr-3">13</span>
+                                        <input id="input-code-13" type="text" placeholder="Ketik penutup percabangan..." class="w-full ml-4 bg-slate-800 border border-slate-600 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 text-slate-100 outline-none font-mono text-xs sm:text-sm">
+                                    </div>
+                                </div>
+
+                                <!-- Line 14 (Blank spacer matching worksheet) & Line 15 (END) -->
+                                <div id="line-14" class="flex items-center px-2 py-0.5 rounded opacity-50"><span class="w-7 text-slate-500 select-none text-right pr-3">14</span><span class="pl-4 text-slate-600">// akhir pengecekan stok</span></div>
+                                <div id="line-15" class="flex items-center px-2 py-1 rounded"><span class="w-7 text-slate-500 select-none text-right pr-3">15</span><span class="text-yellow-400 font-bold">END</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="flex flex-wrap items-center gap-2.5 mt-4">
+                            <button id="btn-run-code" onclick="validateAndRunCode()" class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-200 flex items-center justify-center gap-2 transition active:scale-95">
+                                <span>▶</span>
+                                <span>Periksa & Jalankan Program</span>
+                            </button>
+                            <button onclick="showCodeHint()" class="px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm transition">
+                                💡 Petunjuk
+                            </button>
+                            <button onclick="clearCodeEditor()" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                                ↺ Kosongkan
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Block Bank (in Block Mode) + Virtual Console Output -->
+                    <div class="lg:col-span-5 flex flex-col gap-4">
+                        <!-- Block Bank Panel -->
+                        <div id="block-bank-panel" class="bg-blue-50 rounded-2xl border-2 border-blue-200 p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-sm font-extrabold text-blue-900">🧩 Bank Blok Pseudocode</h3>
+                                <span class="text-[11px] font-semibold text-blue-600">Klik blok untuk mengisi baris</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mb-3">Hati-hati! Ada beberapa blok pengecoh. Pilih hanya yang sesuai aturan stok pensil.</p>
+                            <div id="block-bank-list" class="flex flex-col gap-2">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Typing Guide Panel (Only shown in Type Mode) -->
+                        <div id="type-guide-panel" class="hidden bg-indigo-50 rounded-2xl border-2 border-indigo-200 p-4">
+                            <h3 class="text-sm font-extrabold text-indigo-900 mb-2">⌨️ Panduan Pengetikan</h3>
+                            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+                                <li>Gunakan nama variabel: <code class="font-mono font-bold text-indigo-700">Stok_Pensil</code></li>
+                                <li>Batas minimum pensil adalah <code class="font-mono font-bold text-indigo-700">50</code></li>
+                                <li>Gunakan operator kurang dari (<code class="font-mono font-bold text-indigo-700">&lt;</code>)</li>
+                                <li>Format teks output: <code class="font-mono font-bold">"Pensil: Harus Ditambah"</code> dan <code class="font-mono font-bold">"Pensil: Stok Aman"</code></li>
+                                <li>Tutup percabangan dengan <code class="font-mono font-bold">END IF</code></li>
+                            </ul>
+                        </div>
+
+                        <!-- Virtual Console Output -->
+                        <div class="bg-slate-950 rounded-2xl border-2 border-slate-800 p-4 text-slate-200 flex-1 flex flex-col">
+                            <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
+                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    Konsol Output Program
+                                </span>
+                                <span id="console-state" class="text-[11px] font-mono text-slate-400">Siap dijalankan</span>
+                            </div>
+                            <div id="console-output" class="font-mono text-xs sm:text-sm space-y-2 flex-1 min-h-[120px]">
+                                <p class="text-slate-500 italic">Klik "Periksa & Jalankan Program" untuk melihat hasil eksekusi baris demi baris...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 3: PREDIKSI HASIL PROGRAM                           -->
+        <!-- ======================================================= -->
+        <section id="tab-prediksi" class="tab-content hidden space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl border-2 border-blue-200 shadow-lg p-5 sm:p-6">
+                <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl shadow-sm">
+                        📢
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900">Prediksi Hasil Program</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Berdasarkan Data Stok (<strong>Buku = 15</strong>, <strong>Pensil = 60</strong>), pilih output yang akan ditampilkan oleh program!</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Prediksi Buku -->
+                    <div class="rounded-3xl bg-orange-50/70 border-2 border-orange-200 p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl">📚</span>
+                                    <div>
+                                        <h3 class="text-lg font-extrabold text-slate-900">Buku:</h3>
+                                        <p class="text-xs font-mono text-slate-600">Stok = 15 | Minimum = 20</p>
+                                    </div>
+                                </div>
+                                <span id="pred-buku-badge" class="hidden px-3 py-1 rounded-full text-xs font-extrabold"></span>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white border-2 border-orange-200 hover:border-orange-400 cursor-pointer transition">
+                                    <input type="radio" name="pred-buku" value="Harus Ditambah" class="w-5 h-5 accent-orange-600">
+                                    <span class="font-mono font-bold text-sm text-slate-800">"Buku: Harus Ditambah"</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white border-2 border-orange-200 hover:border-orange-400 cursor-pointer transition">
+                                    <input type="radio" name="pred-buku" value="Stok Aman" class="w-5 h-5 accent-orange-600">
+                                    <span class="font-mono font-bold text-sm text-slate-800">"Buku: Stok Aman"</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="pred-buku-feedback" class="hidden mt-4 p-3 rounded-xl text-xs font-medium"></div>
+                    </div>
+
+                    <!-- Prediksi Pensil -->
+                    <div class="rounded-3xl bg-emerald-50/70 border-2 border-emerald-200 p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl">✏️</span>
+                                    <div>
+                                        <h3 class="text-lg font-extrabold text-slate-900">Pensil:</h3>
+                                        <p class="text-xs font-mono text-slate-600">Stok = 60 | Minimum = 50</p>
+                                    </div>
+                                </div>
+                                <span id="pred-pensil-badge" class="hidden px-3 py-1 rounded-full text-xs font-extrabold"></span>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white border-2 border-emerald-200 hover:border-emerald-400 cursor-pointer transition">
+                                    <input type="radio" name="pred-pensil" value="Harus Ditambah" class="w-5 h-5 accent-emerald-600">
+                                    <span class="font-mono font-bold text-sm text-slate-800">"Pensil: Harus Ditambah"</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white border-2 border-emerald-200 hover:border-emerald-400 cursor-pointer transition">
+                                    <input type="radio" name="pred-pensil" value="Stok Aman" class="w-5 h-5 accent-emerald-600">
+                                    <span class="font-mono font-bold text-sm text-slate-800">"Pensil: Stok Aman"</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="pred-pensil-feedback" class="hidden mt-4 p-3 rounded-xl text-xs font-medium"></div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                    <button onclick="checkPredictions()" class="px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg shadow-blue-200 transition active:scale-95">
+                        ✓ Periksa Prediksi Kami
+                    </button>
+                    <button onclick="switchTab('tab-tantangan')" class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition">
+                        Lanjut ke Tantangan Berpikir →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 4: TANTANGAN BERPIKIR (HOTS)                        -->
+        <!-- ======================================================= -->
+        <section id="tab-tantangan" class="tab-content hidden space-y-6 animate-pop">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left: Questions -->
+                <div class="lg:col-span-7 bg-amber-50 rounded-3xl border-2 border-amber-300 shadow-lg p-5 sm:p-6 space-y-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-yellow-400 text-slate-900 flex items-center justify-center text-2xl shadow-sm">
+                            💡
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-900">Tantangan Berpikir</h2>
+                            <p class="text-xs sm:text-sm text-slate-600">Diskusikan bersama pasanganmu sebelum menjawab!</p>
+                        </div>
+                    </div>
+
+                    <!-- Question 1 -->
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 space-y-3">
+                        <p class="font-bold text-slate-900 text-sm sm:text-base">
+                            1. Jika <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded text-amber-900">Stok_Buku = 20</code>, status apa yang muncul?
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 border-slate-200 hover:border-blue-400 cursor-pointer transition">
+                                <input type="radio" name="hots-q1" value="Harus Ditambah" class="w-4 h-4 accent-blue-600">
+                                <span class="text-sm font-bold text-slate-700">"Buku: Harus Ditambah"</span>
+                            </label>
+                            <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 border-slate-200 hover:border-blue-400 cursor-pointer transition">
+                                <input type="radio" name="hots-q1" value="Stok Aman" class="w-4 h-4 accent-blue-600">
+                                <span class="text-sm font-bold text-slate-700">"Buku: Stok Aman"</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Question 2 -->
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 space-y-3">
+                        <label for="hots-q2" class="block font-bold text-slate-900 text-sm sm:text-base">
+                            2. Jelaskan mengapa kondisi memakai <code class="font-mono bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded">&lt;</code> dan bukan <code class="font-mono bg-red-100 text-red-900 px-1.5 py-0.5 rounded">&lt;=</code>.
+                        </label>
+                        <textarea id="hots-q2" rows="4" placeholder="Tuliskan hasil diskusi kalian di sini... (Contoh: Karena aturan gudang menyatakan bahwa jika stok sama dengan 20, maka...)" class="w-full p-3.5 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm leading-relaxed"></textarea>
+                        <div class="flex items-center justify-between text-xs text-slate-500">
+                            <span>Tips: Sebutkan apa yang terjadi saat nilai tepat <strong>sama dengan 20</strong>.</span>
+                            <span id="hots-char-count">0 karakter</span>
+                        </div>
+                    </div>
+
+                    <button onclick="submitTantangan()" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-md shadow-amber-200 transition active:scale-95">
+                        ✓ Kirim Jawaban Tantangan
+                    </button>
+
+                    <!-- Feedback Box -->
+                    <div id="hots-feedback" class="hidden p-4 rounded-2xl border-2 text-sm space-y-2 animate-pop"></div>
+                </div>
+
+                <!-- Right: Interactive Operator Lab (< vs <=) -->
+                <div class="lg:col-span-5 bg-white rounded-3xl border-2 border-indigo-200 shadow-lg p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2.5 mb-3">
+                            <span class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl">🔬</span>
+                            <div>
+                                <h3 class="font-extrabold text-slate-900 text-base">Lab Uji Operator: <code class="font-mono">&lt;</code> vs <code class="font-mono">&lt;=</code></h3>
+                                <p class="text-xs text-slate-500">Uji langsung saat <code class="font-mono font-bold">Stok_Buku = 20</code>!</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 font-mono text-xs sm:text-sm space-y-3 mt-4">
+                            <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                                <span class="text-slate-400">Nilai Uji:</span>
+                                <span class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 font-bold">Stok_Buku = 20</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <span class="text-yellow-400 font-bold">IF</span>
+                                <span>Stok_Buku</span>
+                                <select id="lab-operator" onchange="updateOperatorLab()" class="bg-slate-800 border-2 border-yellow-400 text-yellow-300 font-extrabold rounded-lg px-2.5 py-1 outline-none cursor-pointer">
+                                    <option value="<">&lt; (kurang dari)</option>
+                                    <option value="<=">&lt;= (kurang dari atau sama dengan)</option>
+                                </select>
+                                <span>20 <span class="text-yellow-400 font-bold">THEN</span></span>
+                            </div>
+
+                            <div id="lab-eval-box" class="p-3 rounded-xl bg-slate-800 border border-slate-700 space-y-1.5">
+                                <div class="text-xs text-slate-400">Evaluasi Komputer:</div>
+                                <div id="lab-eval-expr" class="font-bold text-sm text-emerald-400">20 &lt; 20 &rarr; SALAH (Masuk ke ELSE)</div>
+                                <div id="lab-eval-output" class="text-xs text-white bg-emerald-600/30 border border-emerald-500/50 px-2.5 py-1.5 rounded-lg">
+                                    Output: "Buku: Stok Aman"
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="lab-note" class="mt-4 p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
+                            <strong>Amati hasilnya!</strong> Dengan operator <code class="font-mono font-bold">&lt;</code>, ketika stok tepat 20, statusnya menjadi <strong>Stok Aman</strong> (sesuai aturan masalah). Coba ganti ke <code class="font-mono font-bold">&lt;=</code> dan lihat perbedaannya!
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-100">
+                        <button onclick="switchTab('tab-laporan')" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-md transition">
+                            Lihat Laporan & Nilai Akhir →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 5: RINGKASAN & LAPORAN PASANGAN                     -->
+        <!-- ======================================================= -->
+        <section id="tab-laporan" class="tab-content hidden space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl border-2 border-blue-200 shadow-lg p-6 sm:p-8 print-card">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b-2 border-slate-100">
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Laporan Hasil Belajar</span>
+                        <h2 class="text-2xl font-black text-slate-900">Mengaplikasi (1): Gudang Alat Tulis</h2>
+                        <p id="report-pair-info" class="text-sm text-slate-600 mt-1 font-medium">Pasangan: Belum diisi (Klik "Isi Nama Pasangan" di atas)</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="px-5 py-3 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-center shadow-md">
+                            <div class="text-[11px] font-bold uppercase opacity-80">Total Skor</div>
+                            <div class="text-2xl font-black"><span id="report-score">0</span><span class="text-sm font-semibold opacity-75">/100</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 uppercase mb-1">1. Lengkapi Pseudocode</div>
+                        <div id="rep-status-code" class="text-sm font-extrabold text-amber-600">Belum selesai</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 uppercase mb-1">2. Prediksi Hasil</div>
+                        <div id="rep-status-pred" class="text-sm font-extrabold text-amber-600">Belum selesai</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 uppercase mb-1">3. Tantangan Berpikir</div>
+                        <div id="rep-status-hots" class="text-sm font-extrabold text-amber-600">Belum selesai</div>
+                    </div>
+                </div>
+
+                <!-- Detailed Answers Preview -->
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-800 mb-2">Pseudocode Lengkap Pasangan:</h3>
+                        <pre id="rep-code-preview" class="p-4 rounded-2xl bg-slate-900 text-emerald-300 font-mono text-xs overflow-x-auto leading-relaxed">Belum ada pseudocode yang dijalankan.</pre>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-800 mb-2">Jawaban Tantangan Berpikir:</h3>
+                        <div id="rep-hots-preview" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-slate-700 leading-relaxed">
+                            Belum dijawab.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Export / Copy Actions -->
+                <div class="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center gap-3 no-print">
+                    <button onclick="copyReportText()" class="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md flex items-center gap-2 transition active:scale-95">
+                        <span>📋</span>
+                        <span>Salin Teks Laporan</span>
+                    </button>
+                    <button onclick="window.print()" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-sm shadow-md flex items-center gap-2 transition active:scale-95">
+                        <span>🖨️</span>
+                        <span>Cetak / Simpan PDF</span>
+                    </button>
+                    <button onclick="openPairModal()" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                        ✏️ Ubah Nama Pasangan
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="mt-8 text-center text-xs text-slate-500 pb-6 no-print">
+            MPI Informatika &bull; Percabangan <code class="font-mono font-bold text-slate-700">IF – THEN – ELSE</code> &bull; Studi Kasus Gudang Alat Tulis
+        </footer>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- JAVASCRIPT LOGIC                                        -->
+    <!-- ======================================================= -->
+    <script>
+        /**
+         * Global Application State
+         * Menyimpan progres, skor, identitas pasangan, dan jawaban siswa.
+         */
+        const appState = {
+            soundEnabled: true,
+            pair: {
+                siswa1: '',
+                siswa2: '',
+                kelas: ''
+            },
+            codeMode: 'block', // 'block' or 'type'
+            codeSlots: [null, null, null, null, null], // Lines 9 to 13
+            scores: {
+                pseudocode: 0, // max 40
+                prediksi: 0,   // max 30
+                tantangan: 0   // max 30
+            },
+            completed: {
+                simulatorExplored: false,
+                pseudocode: false,
+                prediksi: false,
+                tantangan: false
+            },
+            savedAnswers: {
+                codeLines: [],
+                predBuku: '',
+                predPensil: '',
+                hotsQ1: '',
+                hotsQ2: ''
+            }
+        };
+
+        /**
+         * Bank Blok Pseudocode untuk Mode Susun Blok
+         * Berisi 5 blok benar + 3 blok pengecoh agar melatih ketelitian.
+         */
+        const blockBankData = [
+            { id: 'b1', text: 'IF Stok_Pensil < 50 THEN', indent: 1 },
+            { id: 'b2', text: 'OUTPUT "Pensil: Harus Ditambah"', indent: 2 },
+            { id: 'b3', text: 'ELSE', indent: 1 },
+            { id: 'b4', text: 'OUTPUT "Pensil: Stok Aman"', indent: 2 },
+            { id: 'b5', text: 'END IF', indent: 1 },
+            // Distractors (Pengecoh)
+            { id: 'd1', text: 'IF Stok_Pensil <= 50 THEN', indent: 1 },
+            { id: 'd2', text: 'IF Stok_Pensil < 20 THEN', indent: 1 },
+            { id: 'd3', text: 'OUTPUT "Buku: Stok Aman"', indent: 2 }
+        ];
+
+        // Shuffled order for display
+        let shuffledBlocks = [];
+
+        /**
+         * Sound Effects Helper using Tone.js
+         * Dibungkus try/catch agar tetap berjalan lancar jika browser memblokir audio.
+         */
+        function playSound(type) {
+            if (!appState.soundEnabled) return;
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '32n');
+                } else if (type === 'success') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.09);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.18);
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease('A3', '16n');
+                } else if (type === 'step') {
+                    synth.triggerAttackRelease('G4', '32n');
+                }
+            } catch (err) {
+                console.warn('Audio playback skipped:', err);
+            }
+        }
+
+        function toggleSound() {
+            appState.soundEnabled = !appState.soundEnabled;
+            const btn = document.getElementById('sound-toggle-btn');
+            btn.textContent = appState.soundEnabled ? '🔊' : '🔇';
+            showToast(appState.soundEnabled ? 'Suara diaktifkan' : 'Suara dimatikan', 'info');
+        }
+
+        /**
+         * Toast Notification System (Menggantikan alert())
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-400',
+                error: 'bg-red-600 text-white border-red-400',
+                warning: 'bg-amber-500 text-slate-950 border-amber-300',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+            const icons = { success: '✅', error: '⚠️', warning: '💡', info: 'ℹ️' };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border-2 text-xs sm:text-sm font-bold animate-pop ${styles[type] || styles.info}`;
+            toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        /**
+         * Tab Navigation Controller
+         */
+        function switchTab(tabId) {
+            playSound('click');
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(tabId);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-700');
+                btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                const numSpan = btn.querySelector('span:first-child');
+                if (numSpan && !isNaN(parseInt(numSpan.textContent))) {
+                    numSpan.classList.remove('bg-white/20', 'text-white');
+                    numSpan.classList.add('bg-slate-100', 'text-slate-600');
+                }
+            });
+
+            const activeBtn = document.getElementById('nav-' + tabId);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                activeBtn.classList.add('bg-blue-600', 'text-white', 'border-blue-700');
+                const numSpan = activeBtn.querySelector('span:first-child');
+                if (numSpan && !isNaN(parseInt(numSpan.textContent))) {
+                    numSpan.classList.remove('bg-slate-100', 'text-slate-600');
+                    numSpan.classList.add('bg-white/20', 'text-white');
+                }
+            }
+
+            if (tabId === 'tab-laporan') {
+                updateReportView();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /**
+         * Pair Identity Modal Functions
+         */
+        function openPairModal() {
+            document.getElementById('input-siswa-1').value = appState.pair.siswa1;
+            document.getElementById('input-siswa-2').value = appState.pair.siswa2;
+            document.getElementById('input-kelas').value = appState.pair.kelas;
+            const modal = document.getElementById('pair-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePairModal() {
+            const modal = document.getElementById('pair-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function savePairInfo() {
+            const s1 = document.getElementById('input-siswa-1').value.trim();
+            const s2 = document.getElementById('input-siswa-2').value.trim();
+            const kls = document.getElementById('input-kelas').value.trim();
+
+            if (!s1 && !s2) {
+                showToast('Isi minimal satu nama siswa terlebih dahulu.', 'warning');
+                return;
+            }
+            appState.pair = { siswa1: s1, siswa2: s2, kelas: kls };
+            const label = [s1, s2].filter(Boolean).join(' & ');
+            document.getElementById('header-pair-label').textContent = label + (kls ? ` (${kls})` : '');
+            closePairModal();
+            playSound('success');
+            showToast('Identitas pasangan berhasil disimpan!', 'success');
+            updateReportView();
+        }
+
+        /**
+         * Update Overall Score & Progress Bar
+         */
+        function updateGlobalProgress() {
+            const totalScore = appState.scores.pseudocode + appState.scores.prediksi + appState.scores.tantangan;
+            document.getElementById('header-score').textContent = totalScore;
+            document.getElementById('report-score').textContent = totalScore;
+
+            let doneCount = 0;
+            if (appState.completed.simulatorExplored) doneCount++;
+            if (appState.completed.pseudocode) {
+                doneCount++;
+                document.getElementById('badge-pseudocode').classList.remove('hidden');
+            }
+            if (appState.completed.prediksi) {
+                doneCount++;
+                document.getElementById('badge-prediksi').classList.remove('hidden');
+            }
+            if (appState.completed.tantangan) {
+                doneCount++;
+                document.getElementById('badge-tantangan').classList.remove('hidden');
+            }
+
+            const pct = Math.round((doneCount / 4) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-text').textContent = `${doneCount} dari 4 misi selesai`;
+        }
+
+        /* =========================================================
+         * TAB 1: INTERACTIVE WAREHOUSE SIMULATOR
+         * ========================================================= */
+        function updateSimulator() {
+            const buku = parseInt(document.getElementById('sim-buku-slider').value, 10);
+            const pensil = parseInt(document.getElementById('sim-pensil-slider').value, 10);
+
+            document.getElementById('sim-buku-val').textContent = buku;
+            document.getElementById('sim-pensil-val').textContent = pensil;
+
+            // Buku Logic (min 20)
+            const bukuKurang = buku < 20;
+            document.getElementById('sim-buku-expr').textContent = `${buku} < 20 → ${bukuKurang ? 'BENAR' : 'SALAH'}`;
+            const bukuBadge = document.getElementById('sim-buku-status');
+            bukuBadge.textContent = bukuKurang ? 'Harus Ditambah' : 'Stok Aman';
+            bukuBadge.className = `px-3 py-1 rounded-full font-bold text-white shadow-sm ${bukuKurang ? 'bg-red-500' : 'bg-emerald-500'}`;
+
+            // Pensil Logic (min 50)
+            const pensilKurang = pensil < 50;
+            document.getElementById('sim-pensil-expr').textContent = `${pensil} < 50 → ${pensilKurang ? 'BENAR' : 'SALAH'}`;
+            const pensilBadge = document.getElementById('sim-pensil-status');
+            pensilBadge.textContent = pensilKurang ? 'Harus Ditambah' : 'Stok Aman';
+            pensilBadge.className = `px-3 py-1 rounded-full font-bold text-white shadow-sm ${pensilKurang ? 'bg-red-500' : 'bg-emerald-500'}`;
+
+            if (!appState.completed.simulatorExplored) {
+                appState.completed.simulatorExplored = true;
+                updateGlobalProgress();
+            }
+        }
+
+        function resetSimulator() {
+            playSound('click');
+            document.getElementById('sim-buku-slider').value = 15;
+            document.getElementById('sim-pensil-slider').value = 60;
+            updateSimulator();
+            showToast('Data simulator dikembalikan ke soal (Buku: 15, Pensil: 60)', 'info');
+        }
+
+        /* =========================================================
+         * TAB 2: PSEUDOCODE EDITOR (BLOCK MODE & TYPE MODE)
+         * ========================================================= */
+        function initBlockBank() {
+            // Shuffle blocks once on load
+            shuffledBlocks = [...blockBankData].sort(() => Math.random() - 0.5);
+            renderBlockEditor();
+            renderBlockBank();
+        }
+
+        function setCodeMode(mode) {
+            playSound('click');
+            appState.codeMode = mode;
+            const btnBlock = document.getElementById('btn-mode-block');
+            const btnType = document.getElementById('btn-mode-type');
+
+            if (mode === 'block') {
+                btnBlock.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm';
+                btnType.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                document.getElementById('block-editor-area').classList.remove('hidden');
+                document.getElementById('block-bank-panel').classList.remove('hidden');
+                document.getElementById('type-editor-area').classList.add('hidden');
+                document.getElementById('type-guide-panel').classList.add('hidden');
+            } else {
+                btnType.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm';
+                btnBlock.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                document.getElementById('block-editor-area').classList.add('hidden');
+                document.getElementById('block-bank-panel').classList.add('hidden');
+                document.getElementById('type-editor-area').classList.remove('hidden');
+                document.getElementById('type-guide-panel').classList.remove('hidden');
+            }
+        }
+
+        function renderBlockEditor() {
+            const container = document.getElementById('block-editor-area');
+            container.innerHTML = '';
+
+            appState.codeSlots.forEach((blockId, idx) => {
+                const lineNum = 9 + idx;
+                const blockObj = blockBankData.find(b => b.id === blockId);
+                const row = document.createElement('div');
+                row.id = `block-line-${lineNum}`;
+                row.className = 'flex items-center px-2 py-1 rounded transition';
+
+                const numHtml = `<span class="w-7 text-slate-500 select-none text-right pr-3 shrink-0">${lineNum}</span>`;
+
+                if (blockObj) {
+                    const indentClass = blockObj.indent === 2 ? 'ml-8' : 'ml-4';
+                    row.innerHTML = `
+                        ${numHtml}
+                        <button onclick="removeBlockFromSlot(${idx})" title="Klik untuk melepas blok" class="${indentClass} flex-1 text-left px-3 py-1.5 rounded-lg bg-blue-900/60 hover:bg-red-900/50 border border-blue-500/60 text-sky-200 flex items-center justify-between group transition">
+                            <span>${escapeHtml(blockObj.text)}</span>
+                            <span class="text-[10px] text-slate-400 group-hover:text-red-300 font-sans ml-2">✕ lepas</span>
+                        </button>
+                    `;
+                } else {
+                    row.innerHTML = `
+                        ${numHtml}
+                        <div class="ml-4 flex-1 px-3 py-1.5 rounded-lg border border-dashed border-slate-600 text-slate-500 italic text-xs">
+                            [ Klik blok di sebelah kanan untuk mengisi baris ${lineNum} ]
+                        </div>
+                    `;
+                }
+                container.appendChild(row);
+            });
+        }
+
+        function renderBlockBank() {
+            const container = document.getElementById('block-bank-list');
+            container.innerHTML = '';
+
+            shuffledBlocks.forEach(block => {
+                const isUsed = appState.codeSlots.includes(block.id);
+                const btn = document.createElement('button');
+                btn.disabled = isUsed;
+                btn.onclick = () => assignBlockToNextSlot(block.id);
+                btn.className = isUsed
+                    ? 'w-full text-left px-3.5 py-2.5 rounded-xl font-mono text-xs bg-slate-200 text-slate-400 border border-slate-200 cursor-not-allowed line-through'
+                    : 'w-full text-left px-3.5 py-2.5 rounded-xl font-mono text-xs bg-white hover:bg-blue-600 hover:text-white text-slate-800 border-2 border-blue-200 hover:border-blue-600 shadow-sm transition active:scale-95';
+                btn.textContent = block.text;
+                container.appendChild(btn);
+            });
+        }
+
+        function assignBlockToNextSlot(blockId) {
+            const emptyIdx = appState.codeSlots.findIndex(s => s === null);
+            if (emptyIdx === -1) {
+                showToast('Semua baris (9–13) sudah terisi. Klik salah satu baris untuk melepasnya.', 'warning');
+                return;
+            }
+            playSound('click');
+            appState.codeSlots[emptyIdx] = blockId;
+            renderBlockEditor();
+            renderBlockBank();
+        }
+
+        function removeBlockFromSlot(idx) {
+            playSound('click');
+            appState.codeSlots[idx] = null;
+            renderBlockEditor();
+            renderBlockBank();
+        }
+
+        function clearCodeEditor() {
+            playSound('click');
+            if (appState.codeMode === 'block') {
+                appState.codeSlots = [null, null, null, null, null];
+                renderBlockEditor();
+                renderBlockBank();
+            } else {
+                for (let i = 9; i <= 13; i++) {
+                    document.getElementById(`input-code-${i}`).value = '';
+                }
+            }
+            resetLineHighlights();
+            document.getElementById('editor-status-badge').textContent = 'Belum Diperiksa';
+            document.getElementById('editor-status-badge').className = 'text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300';
+            document.getElementById('console-output').innerHTML = '<p class="text-slate-500 italic">Editor dikosongkan. Silakan lengkapi baris 9–13 kembali.</p>';
+        }
+
+        function showCodeHint() {
+            playSound('click');
+            showToast('Pola baris 9–13 sama persis seperti baris 4–8, tetapi ganti Stok_Buku → Stok_Pensil, 20 → 50, dan "Buku:..." → "Pensil:..."', 'warning');
+        }
+
+        function normalizeCode(str) {
+            return str.trim().replace(/\s+/g, ' ').replace(/[“”]/g, '"').toLowerCase();
+        }
+
+        function resetLineHighlights() {
+            for (let i = 1; i <= 15; i++) {
+                const el = document.getElementById(`line-${i}`) || document.getElementById(`block-line-${i}`) || document.getElementById(`type-line-${i}`);
+                if (el) el.classList.remove('code-line-active', 'code-line-error', 'code-line-success');
+                const bEl = document.getElementById(`block-line-${i}`);
+                const tEl = document.getElementById(`type-line-${i}`);
+                if (bEl) bEl.classList.remove('code-line-active', 'code-line-error', 'code-line-success');
+                if (tEl) tEl.classList.remove('code-line-active', 'code-line-error', 'code-line-success');
+            }
+        }
+
+        let isRunningAnimation = false;
+
+        async function validateAndRunCode() {
+            if (isRunningAnimation) return;
+            resetLineHighlights();
+
+            let userLines = [];
+            if (appState.codeMode === 'block') {
+                if (appState.codeSlots.includes(null)) {
+                    playSound('error');
+                    showToast('Lengkapi semua baris 9 sampai 13 terlebih dahulu!', 'error');
+                    return;
+                }
+                userLines = appState.codeSlots.map(id => blockBankData.find(b => b.id === id).text);
+            } else {
+                for (let i = 9; i <= 13; i++) {
+                    const val = document.getElementById(`input-code-${i}`).value.trim();
+                    if (!val) {
+                        playSound('error');
+                        showToast(`Baris ${i} masih kosong! Lengkapi semua baris 9–13.`, 'error');
+                        return;
+                    }
+                    userLines.push(val);
+                }
+            }
+
+            // Expected normalized patterns for lines 9–13
+            const expected = [
+                'if stok_pensil < 50 then',
+                'output "pensil: harus ditambah"',
+                'else',
+                'output "pensil: stok aman"',
+                'end if'
+            ];
+
+            let allCorrect = true;
+            let firstErrorMsg = '';
+
+            userLines.forEach((line, idx) => {
+                const lineNum = 9 + idx;
+                const rowEl = document.getElementById(appState.codeMode === 'block' ? `block-line-${lineNum}` : `type-line-${lineNum}`);
+                const norm = normalizeCode(line);
+
+                if (norm === expected[idx]) {
+                    if (rowEl) rowEl.classList.add('code-line-success');
+                } else {
+                    allCorrect = false;
+                    if (rowEl) rowEl.classList.add('code-line-error');
+                    if (!firstErrorMsg) {
+                        if (idx === 0 && norm.includes('<=')) {
+                            firstErrorMsg = 'Baris 9: Gunakan operator < (bukan <=) karena jika stok = 50 sudah aman.';
+                        } else if (idx === 0 && norm.includes('20')) {
+                            firstErrorMsg = 'Baris 9: Batas minimum pensil adalah 50, bukan 20!';
+                        } else {
+                            firstErrorMsg = `Periksa kembali baris ${lineNum}. Pastikan urutan dan penulisan sesuai aturan pensil.`;
+                        }
+                    }
+                }
+            });
+
+            const statusBadge = document.getElementById('editor-status-badge');
+            const consoleOut = document.getElementById('console-output');
+
+            if (!allCorrect) {
+                playSound('error');
+                statusBadge.textContent = 'Ada Kesalahan';
+                statusBadge.className = 'text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full bg-red-600 text-white';
+                consoleOut.innerHTML = `<div class="p-3 rounded-xl bg-red-950/70 border border-red-700 text-red-300">❌ <strong>Gagal Eksekusi:</strong><br>${firstErrorMsg}</div>`;
+                showToast('Masih ada baris yang belum tepat. Cek tanda merah!', 'error');
+                return;
+            }
+
+            // All Correct -> Save state and run step-by-step execution animation!
+            appState.savedAnswers.codeLines = userLines;
+            appState.completed.pseudocode = true;
+            appState.scores.pseudocode = 40;
+            updateGlobalProgress();
+
+            statusBadge.textContent = '✓ Kode Valid';
+            statusBadge.className = 'text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+            showToast('Hebat! Pseudocode benar. Menjalankan simulasi eksekusi...', 'success');
+
+            await runExecutionAnimation();
+        }
+
+        async function runExecutionAnimation() {
+            isRunningAnimation = true;
+            const consoleOut = document.getElementById('console-output');
+            const consoleState = document.getElementById('console-state');
+            consoleOut.innerHTML = '';
+            consoleState.textContent = 'Sedang berjalan...';
+
+            const prefix = appState.codeMode === 'block' ? 'block-line-' : 'type-line-';
+
+            const steps = [
+                { id: 'line-1', log: '<span class="text-slate-400">[Baris 1]</span> Program dimulai (START).' },
+                { id: 'line-2', log: '<span class="text-slate-400">[Baris 2]</span> Variabel <span class="text-sky-300">Stok_Buku = 15</span>.' },
+                { id: 'line-3', log: '<span class="text-slate-400">[Baris 3]</span> Variabel <span class="text-sky-300">Stok_Pensil = 60</span>.' },
+                { id: 'line-4', log: '<span class="text-slate-400">[Baris 4]</span> Cek: 15 < 20? <span class="text-emerald-400 font-bold">BENAR</span> → Masuk blok THEN.' },
+                { id: 'line-5', log: '<div class="px-2.5 py-1.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold">▶ OUTPUT: Buku: Harus Ditambah</div>' },
+                { id: 'line-8', log: '<span class="text-slate-400">[Baris 8]</span> Selesai cek Buku (END IF).' },
+                { id: `${prefix}9`, log: '<span class="text-slate-400">[Baris 9]</span> Cek: 60 < 50? <span class="text-red-400 font-bold">SALAH</span> → Lompat ke ELSE.' },
+                { id: `${prefix}11`, log: '<span class="text-slate-400">[Baris 11]</span> Masuk cabang ELSE.' },
+                { id: `${prefix}12`, log: '<div class="px-2.5 py-1.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-bold">▶ OUTPUT: Pensil: Stok Aman</div>' },
+                { id: `${prefix}13`, log: '<span class="text-slate-400">[Baris 13]</span> Selesai cek Pensil (END IF).' },
+                { id: 'line-15', log: '<span class="text-yellow-400 font-bold">[Baris 15] Program Selesai (END).</span>' }
+            ];
+
+            for (const step of steps) {
+                resetLineHighlights();
+                const el = document.getElementById(step.id);
+                if (el) el.classList.add('code-line-active');
+                playSound('step');
+
+                const p = document.createElement('div');
+                p.className = 'animate-pop';
+                p.innerHTML = step.log;
+                consoleOut.appendChild(p);
+                consoleOut.scrollTop = consoleOut.scrollHeight;
+
+                await new Promise(res => setTimeout(res, 450));
+            }
+
+            playSound('success');
+            consoleState.textContent = 'Eksekusi Selesai ✓';
+            isRunningAnimation = false;
+        }
+
+        /* =========================================================
+         * TAB 3: PREDIKSI HASIL PROGRAM
+         * ========================================================= */
+        function checkPredictions() {
+            const bukuChoice = document.querySelector('input[name="pred-buku"]:checked');
+            const pensilChoice = document.querySelector('input[name="pred-pensil"]:checked');
+
+            if (!bukuChoice || !pensilChoice) {
+                playSound('error');
+                showToast('Pilih prediksi untuk Buku dan Pensil terlebih dahulu!', 'warning');
+                return;
+            }
+
+            const bukuCorrect = bukuChoice.value === 'Harus Ditambah';
+            const pensilCorrect = pensilChoice.value === 'Stok Aman';
+
+            appState.savedAnswers.predBuku = bukuChoice.value;
+            appState.savedAnswers.predPensil = pensilChoice.value;
+
+            // Buku feedback
+            const bukuBadge = document.getElementById('pred-buku-badge');
+            const bukuFb = document.getElementById('pred-buku-feedback');
+            bukuBadge.classList.remove('hidden');
+            bukuFb.classList.remove('hidden');
+            if (bukuCorrect) {
+                bukuBadge.textContent = '✓ Benar';
+                bukuBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+                bukuFb.className = 'mt-4 p-3 rounded-xl text-xs font-medium bg-emerald-100 text-emerald-900 border border-emerald-200';
+                bukuFb.innerHTML = '<strong>Tepat sekali!</strong> Karena <code>15 &lt; 20</code> bernilai <strong>BENAR</strong>, program menjalankan cabang THEN dan mencetak <em>"Buku: Harus Ditambah"</em>.';
+            } else {
+                bukuBadge.textContent = '✕ Belum Tepat';
+                bukuBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-800';
+                bukuFb.className = 'mt-4 p-3 rounded-xl text-xs font-medium bg-red-100 text-red-900 border border-red-200';
+                bukuFb.innerHTML = '<strong>Coba cek lagi:</strong> Stok buku saat ini <code>15</code>, sedangkan batas minimumnya <code>20</code>. Apakah 15 kurang dari 20?';
+            }
+
+            // Pensil feedback
+            const pensilBadge = document.getElementById('pred-pensil-badge');
+            const pensilFb = document.getElementById('pred-pensil-feedback');
+            pensilBadge.classList.remove('hidden');
+            pensilFb.classList.remove('hidden');
+            if (pensilCorrect) {
+                pensilBadge.textContent = '✓ Benar';
+                pensilBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+                pensilFb.className = 'mt-4 p-3 rounded-xl text-xs font-medium bg-emerald-100 text-emerald-900 border border-emerald-200';
+                pensilFb.innerHTML = '<strong>Tepat sekali!</strong> Karena <code>60 &lt; 50</code> bernilai <strong>SALAH</strong>, program melompat ke cabang ELSE dan mencetak <em>"Pensil: Stok Aman"</em>.';
+            } else {
+                pensilBadge.textContent = '✕ Belum Tepat';
+                pensilBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-800';
+                pensilFb.className = 'mt-4 p-3 rounded-xl text-xs font-medium bg-red-100 text-red-900 border border-red-200';
+                pensilFb.innerHTML = '<strong>Coba cek lagi:</strong> Stok pensil saat ini <code>60</code>, sedangkan batas minimumnya <code>50</code>. Apakah 60 kurang dari 50?';
+            }
+
+            let score = 0;
+            if (bukuCorrect) score += 15;
+            if (pensilCorrect) score += 15;
+            appState.scores.prediksi = Math.max(appState.scores.prediksi, score);
+
+            if (bukuCorrect && pensilCorrect) {
+                appState.completed.prediksi = true;
+                playSound('success');
+                showToast('Luar biasa! Kedua prediksi kalian 100% benar!', 'success');
+            } else {
+                playSound('error');
+                showToast('Masih ada prediksi yang kurang tepat. Perbaiki dan cek lagi!', 'warning');
+            }
+            updateGlobalProgress();
+        }
+
+        /* =========================================================
+         * TAB 4: TANTANGAN BERPIKIR & OPERATOR LAB
+         * ========================================================= */
+        function updateOperatorLab() {
+            playSound('click');
+            const op = document.getElementById('lab-operator').value;
+            const exprEl = document.getElementById('lab-eval-expr');
+            const outEl = document.getElementById('lab-eval-output');
+            const noteEl = document.getElementById('lab-note');
+
+            if (op === '<') {
+                exprEl.textContent = '20 < 20 → SALAH (Masuk ke ELSE)';
+                exprEl.className = 'font-bold text-sm text-emerald-400';
+                outEl.textContent = 'Output: "Buku: Stok Aman"';
+                outEl.className = 'text-xs text-white bg-emerald-600/30 border border-emerald-500/50 px-2.5 py-1.5 rounded-lg';
+                noteEl.innerHTML = '<strong>Sesuai Aturan!</strong> Soal menyatakan: <em>"Jika stok <u>sama dengan</u> atau lebih dari batas minimum, statusnya Stok Aman."</em> Operator <code class="font-mono font-bold">&lt;</code> menghasilkan <strong>Stok Aman</strong> saat stok tepat 20.';
+                noteEl.className = 'mt-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed';
+            } else {
+                exprEl.textContent = '20 <= 20 → BENAR (Masuk ke THEN)';
+                exprEl.className = 'font-bold text-sm text-red-400';
+                outEl.textContent = 'Output: "Buku: Harus Ditambah"';
+                outEl.className = 'text-xs text-white bg-red-600/30 border border-red-500/50 px-2.5 py-1.5 rounded-lg';
+                noteEl.innerHTML = '<strong>Melanggar Aturan!</strong> Jika memakai <code class="font-mono font-bold">&lt;=</code>, maka saat stok tepat 20 (sama dengan minimum), program malah menganggapnya <strong>Harus Ditambah</strong>. Padahal seharusnya sudah <strong>Stok Aman</strong>!';
+                noteEl.className = 'mt-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-900 leading-relaxed';
+            }
+        }
+
+        document.getElementById('hots-q2').addEventListener('input', function () {
+            document.getElementById('hots-char-count').textContent = `${this.value.trim().length} karakter`;
+        });
+
+        function submitTantangan() {
+            const q1 = document.querySelector('input[name="hots-q1"]:checked');
+            const q2Text = document.getElementById('hots-q2').value.trim();
+
+            if (!q1) {
+                playSound('error');
+                showToast('Pilih jawaban untuk Pertanyaan 1 terlebih dahulu!', 'warning');
+                return;
+            }
+            if (q2Text.length < 15) {
+                playSound('error');
+                showToast('Tuliskan penjelasan yang lebih lengkap untuk Pertanyaan 2 (minimal 15 karakter).', 'warning');
+                return;
+            }
+
+            const q1Correct = q1.value === 'Stok Aman';
+            appState.savedAnswers.hotsQ1 = q1.value;
+            appState.savedAnswers.hotsQ2 = q2Text;
+
+            // Keyword analysis for formative feedback
+            const lowerQ2 = q2Text.toLowerCase();
+            const hasKeyConcept = lowerQ2.includes('sama') || lowerQ2.includes('20') || lowerQ2.includes('aman') || lowerQ2.includes('batas') || lowerQ2.includes('minimum');
+
+            let score = 0;
+            if (q1Correct) score += 15;
+            if (hasKeyConcept) score += 15; else score += 10;
+
+            appState.scores.tantangan = Math.max(appState.scores.tantangan, score);
+
+            const fb = document.getElementById('hots-feedback');
+            fb.classList.remove('hidden');
+
+            if (q1Correct) {
+                appState.completed.tantangan = true;
+                playSound('success');
+                fb.className = 'p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 text-emerald-950 text-sm space-y-2 animate-pop';
+                fb.innerHTML = `
+                    <div class="font-extrabold text-emerald-700">🎉 Jawaban Tantangan Tersimpan!</div>
+                    <p><strong>Pertanyaan 1:</strong> Benar! Saat <code>Stok_Buku = 20</code>, statusnya adalah <strong>"Buku: Stok Aman"</strong>.</p>
+                    <p><strong>Pembahasan Pertanyaan 2:</strong> Kondisi memakai <code>&lt;</code> karena aturan gudang menyatakan bahwa stok yang <strong>sama dengan</strong> batas minimum (20) sudah termasuk <strong>"Stok Aman"</strong>. Jika memakai <code>&lt;=</code>, maka nilai 20 akan memenuhi kondisi IF sehingga keliru menampilkan <em>"Harus Ditambah"</em>.</p>
+                `;
+                showToast('Tantangan Berpikir berhasil diselesaikan!', 'success');
+            } else {
+                playSound('error');
+                fb.className = 'p-4 rounded-2xl border-2 border-red-300 bg-red-50 text-red-950 text-sm space-y-2 animate-pop';
+                fb.innerHTML = `
+                    <div class="font-extrabold text-red-700">🤔 Coba Uji di Lab Operator Sebelah Kanan!</div>
+                    <p>Jawaban Pertanyaan 1 masih kurang tepat. Coba perhatikan kondisi <code>IF Stok_Buku &lt; 20</code>. Jika <code>Stok_Buku = 20</code>, apakah <code>20 &lt; 20</code> bernilai benar atau salah?</p>
+                `;
+                showToast('Cek kembali Pertanyaan 1 menggunakan Lab Uji Operator!', 'warning');
+            }
+            updateGlobalProgress();
+        }
+
+        /* =========================================================
+         * TAB 5: REPORT & CLIPBOARD EXPORT
+         * ========================================================= */
+        function updateReportView() {
+            const pairNames = [appState.pair.siswa1, appState.pair.siswa2].filter(Boolean).join(' & ');
+            const kelas = appState.pair.kelas ? ` | Kelas: ${appState.pair.kelas}` : '';
+            document.getElementById('report-pair-info').textContent = pairNames
+                ? `Pasangan: ${pairNames}${kelas}`
+                : 'Pasangan: Belum diisi (Klik "Ubah Nama Pasangan" di bawah)';
+
+            document.getElementById('rep-status-code').innerHTML = appState.completed.pseudocode
+                ? '<span class="text-emerald-600">✓ Selesai (40/40 poin)</span>'
+                : '<span class="text-amber-600">Belum selesai</span>';
+
+            document.getElementById('rep-status-pred').innerHTML = appState.completed.prediksi
+                ? `<span class="text-emerald-600">✓ Selesai (${appState.scores.prediksi}/30 poin)</span>`
+                : '<span class="text-amber-600">Belum selesai</span>';
+
+            document.getElementById('rep-status-hots').innerHTML = appState.completed.tantangan
+                ? `<span class="text-emerald-600">✓ Selesai (${appState.scores.tantangan}/30 poin)</span>`
+                : '<span class="text-amber-600">Belum selesai</span>';
+
+            // Full code preview
+            if (appState.savedAnswers.codeLines.length === 5) {
+                const fullCode = [
+                    'START',
+                    '  Stok_Buku ← 15',
+                    '  Stok_Pensil ← 60',
+                    '  IF Stok_Buku < 20 THEN',
+                    '    OUTPUT "Buku: Harus Ditambah"',
+                    '  ELSE',
+                    '    OUTPUT "Buku: Stok Aman"',
+                    '  END IF',
+                    `  ${appState.savedAnswers.codeLines[0]}`,
+                    `    ${appState.savedAnswers.codeLines[1]}`,
+                    `  ${appState.savedAnswers.codeLines[2]}`,
+                    `    ${appState.savedAnswers.codeLines[3]}`,
+                    `  ${appState.savedAnswers.codeLines[4]}`,
+                    'END'
+                ].join('\n');
+                document.getElementById('rep-code-preview').textContent = fullCode;
+            }
+
+            // HOTS preview
+            if (appState.savedAnswers.hotsQ1 || appState.savedAnswers.hotsQ2) {
+                document.getElementById('rep-hots-preview').innerHTML = `
+                    <p class="mb-2"><strong>1. Jika Stok_Buku = 20, status yang muncul:</strong> ${escapeHtml(appState.savedAnswers.hotsQ1)}</p>
+                    <p><strong>2. Alasan memakai &lt; bukan &lt;=:</strong> ${escapeHtml(appState.savedAnswers.hotsQ2)}</p>
+                `;
+            }
+        }
+
+        function copyReportText() {
+            const pairNames = [appState.pair.siswa1, appState.pair.siswa2].filter(Boolean).join(' & ') || '-';
+            const kelas = appState.pair.kelas || '-';
+            const totalScore = appState.scores.pseudocode + appState.scores.prediksi + appState.scores.tantangan;
+            const codeText = document.getElementById('rep-code-preview').textContent;
+
+            const reportText = [
+                '=== LAPORAN MPI: MENGAPLIKASI (1) GUDANG ALAT TULIS ===',
+                `Pasangan : ${pairNames}`,
+                `Kelas    : ${kelas}`,
+                `Skor     : ${totalScore}/100`,
+                '',
+                '--- 1. PSEUDOCODE ---',
+                codeText,
+                '',
+                '--- 2. PREDIKSI HASIL ---',
+                `Buku   : ${appState.savedAnswers.predBuku || '-'}`,
+                `Pensil : ${appState.savedAnswers.predPensil || '-'}`,
+                '',
+                '--- 3. TANTANGAN BERPIKIR ---',
+                `Jika Stok_Buku = 20 : ${appState.savedAnswers.hotsQ1 || '-'}`,
+                `Alasan (< vs <=)    : ${appState.savedAnswers.hotsQ2 || '-'}`
+            ].join('\n');
+
+            try {
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = reportText;
+                tempTextarea.style.position = 'fixed';
+                tempTextarea.style.opacity = '0';
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempTextarea);
+                playSound('success');
+                showToast('Laporan berhasil disalin ke clipboard!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin otomatis. Silakan gunakan tombol Cetak / PDF.', 'error');
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /* =========================================================
+         * INITIALIZATION ON PAGE LOAD
+         * ========================================================= */
+        window.onload = function () {
+            initBlockBank();
+            updateSimulator();
+            updateOperatorLab();
+            updateGlobalProgress();
+        };
+    </script>
+</body>
+</html>
